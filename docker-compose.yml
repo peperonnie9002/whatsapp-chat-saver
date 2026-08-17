@@ -1,0 +1,52 @@
+name: whatsapp-backup
+
+services:
+  whatsapp-backup:
+    build: .
+    image: whatsapp-backup:latest
+    container_name: whatsapp-backup
+    restart: unless-stopped
+    ports:
+      # Change le premier nombre (ex: "3010:3000") si le port 3000 est déjà pris sur ton Pi.
+      - "3000:3000"
+    environment:
+      - VIEWER_PORT=3000
+      - LOG_LEVEL=warn
+      - TZ=Europe/Paris
+    volumes:
+      # Session WhatsApp liée (clés de connexion) : NE PAS supprimer, sinon il
+      # faudra rescanner le QR code et tu perdras l'accès à l'historique déjà
+      # chiffré côté WhatsApp (mais pas à ce qui est déjà en base ici).
+      - ./data/auth:/app/.baileys_auth
+      # Base de données SQLite (tous les messages archivés).
+      - ./data/db:/app/db
+      # Photos, vidéos, audios, documents téléchargés.
+      - ./data/media:/app/media
+      # Exports JSON générés via `docker exec whatsapp-backup npm run export`.
+      - ./data/exports:/app/exports
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+    # --- Métadonnées pour l'intégration dans l'App Store / interface CasaOS ---
+    x-casaos:
+      architectures:
+        - amd64
+        - arm64
+        - arm
+      main: whatsapp-backup
+      title:
+        fr: Sauvegarde WhatsApp
+        en: WhatsApp Backup
+      category: Utilitaires
+      icon: https://cdn-icons-png.flaticon.com/512/124/124034.png
+      tagline:
+        fr: Archive en continu tes messages, photos et vidéos WhatsApp
+        en: Continuously archives your WhatsApp messages, photos and videos
+      description:
+        fr: Se connecte à ton compte WhatsApp (via QR code) et sauvegarde chaque message reçu ou envoyé, y compris les messages supprimés et les éditions, dans une base locale sur ton Raspberry Pi. Interface web incluse pour consulter l'historique.
+        en: Connects to your WhatsApp account (via QR code) and backs up every message, including deleted ones and edits, into a local database on your Raspberry Pi. Includes a web UI to browse the archive.
+      port_map: "3000"
